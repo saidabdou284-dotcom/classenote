@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f3a68">
+  <title>ClassNote - Hors connexion</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; }
+    .box { max-width: 420px; text-align: center; }
+    .box img { width: 96px; height: 96px; margin-bottom: 8px; }
+    .box h1 { margin-bottom: 8px; }
+    .box p { color: #556; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card box">
+    <img src="/icon-192.png" alt="ClassNote">
+    <h1>Pas de connexion</h1>
+    <p>ClassNote a besoin d'internet pour afficher et enregistrer tes présences, justificatifs et notes.</p>
+    <p>Vérifie ta connexion, puis réessaie. Tes données enregistrées sont en sécurité sur le serveur.</p>
+    <button class="primary" onclick="location.reload()">Réessayer</button>
+  </div>
+</body>
+</html>

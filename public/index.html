@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1f3a68">
+    <title>ClassNote</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div id="auth" class="card narrow">
+        <h1>ClassNote</h1>
+        <div class="tabs">
+            <button id="tabLogin" class="active">Connexion</button>
+            <button id="tabRegister">Créer un compte</button>
+        </div>
+        <form id="loginForm">
+            <input name="email" type="email" placeholder="Email" required>
+            <input name="password" type="password" placeholder="Mot de passe" required>
+            <button class="primary">Se connecter</button>
+        </form>
+        <form id="registerForm" hidden>
+            <input name="nom" placeholder="Nom" required>
+            <input name="prenom" placeholder="Prénom" required>
+            <input name="grade" placeholder="Grade (MCA, MCB, Pr...)">
+            <input name="email" type="email" placeholder="Email" required>
+            <input name="password" type="password" placeholder="Mot de passe (6 min)" required minlength="6">
+            <button class="primary">Créer le compte</button>
+        </form>
+        <p id="authMsg" class="msg"></p>
+    </div>
+
+    <div id="app" hidden>
+        <header>
+            <h1>ClassNote</h1>
+            <select id="moduleSelect"></select>
+            <button id="installBtn" hidden>Installer</button>
+            <button id="logout">Déconnexion</button>
+        </header>
+        <nav id="nav">
+            <button data-tab="modules" class="active">Modules</button>
+            <button data-tab="students">Étudiants</button>
+            <button data-tab="seances">Séances</button>
+            <button data-tab="notes">Notes</button>
+            <button data-tab="bilan">Bilan</button>
+            <button data-tab="profile">Profil</button>
+        </nav>
+        <p id="msg" class="msg"></p>
+
+        <main>
+            <!-- Modules -->
+            <section id="tab-modules">
+                <div class="card">
+                    <h2 id="moduleFormTitle">Nouveau module</h2>
+                    <form id="moduleForm">
+                        <input type="hidden" name="id">
+                        <div class="grid">
+                            <input name="code" placeholder="Code (ex: WEB1)" required>
+                            <input name="title" placeholder="Intitulé" required>
+                            <input name="level" placeholder="Niveau (ex: M2 RT)">
+                            <input name="year" placeholder="Année univ. (2026/2027)">
+                        </div>
+                        <div class="grid">
+                            <label><input type="checkbox" name="has_cours"> Cours</label>
+                            <input name="coef_cours" type="number" step="0.01" min="0" placeholder="Coef Cours">
+                            <label><input type="checkbox" name="has_td"> TD</label>
+                            <input name="coef_td" type="number" step="0.01" min="0" placeholder="Coef TD">
+                            <label><input type="checkbox" name="has_tp"> TP</label>
+                            <input name="coef_tp" type="number" step="0.01" min="0" placeholder="Coef TP">
+                        </div>
+                        <button class="primary">Enregistrer</button>
+                        <button type="button" id="moduleCancel" hidden>Annuler</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2>Mes modules</h2>
+                    <div class="scroll">
+                        <table id="modulesTable"></table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Étudiants -->
+            <section id="tab-students" hidden>
+                <div class="card">
+                    <h2>Importer (Excel .xlsx ou CSV)</h2>
+                    <p class="hint">Colonnes: matricule, nom, prenom, groupe, email</p>
+                    <input type="file" id="importFile" accept=".xlsx,.csv">
+                    <button id="importBtn" class="primary">Importer</button>
+                </div>
+                <div class="card">
+                    <h2 id="studentFormTitle">Ajouter un étudiant</h2>
+                    <form id="studentForm">
+                        <input type="hidden" name="id">
+                        <div class="grid">
+                            <input name="matricule" placeholder="Matricule" required>
+                            <input name="nom" placeholder="Nom" required>
+                            <input name="prenom" placeholder="Prénom" required>
+                            <input name="groupe" placeholder="Groupe">
+                            <input name="email" type="email" placeholder="Email">
+                        </div>
+                        <button class="primary">Enregistrer</button>
+                        <button type="button" id="studentCancel" hidden>Annuler</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <div class="grid">
+                        <input id="search" placeholder="Rechercher...">
+                        <select id="groupFilter"></select>
+                    </div>
+                    <p id="count" class="hint"></p>
+                    <div class="scroll">
+                        <table id="studentsTable"></table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Séances -->
+            <section id="tab-seances" hidden>
+                <div class="card">
+                    <h2>Nouvelle séance</h2>
+                    <form id="seanceForm">
+                        <div class="grid">
+                            <input name="date" id="seanceDate" type="date" required>
+                            <select name="type" id="seanceType"></select>
+                            <select name="groupe" id="seanceGroupe"></select>
+                            <input name="title" placeholder="Intitulé (optionnel)">
+                        </div>
+                        <button class="primary">Créer la séance</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2>Séances</h2>
+                    <div class="scroll">
+                        <table id="seancesTable"></table>
+                    </div>
+                </div>
+                <div class="card" id="appelCard" hidden>
+                    <h2 id="appelTitle">Appel</h2>
+                    <p class="hint">Décoche les absents, puis enregistre.</p>
+                    <div class="scroll">
+                        <table id="appelTable"></table>
+                    </div>
+                    <p id="appelCount" class="hint"></p>
+                    <button id="appelSave" class="primary">Enregistrer l'appel</button>
+                    <h3>Absents et justificatifs</h3>
+                    <p class="hint">Enregistre l'appel d'abord, puis joins la photo ou le PDF avec le motif.</p>
+                    <div class="scroll">
+                        <table id="absTable"></table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Notes -->
+            <section id="tab-notes" hidden>
+                <div class="card">
+                    <h2>Notes</h2>
+                    <div class="grid"><select id="notesGroup"></select></div>
+                    <p class="hint" id="notesInfo"></p>
+                    <div class="scroll">
+                        <table id="notesTable"></table>
+                    </div>
+                    <button id="notesSave" class="primary">Enregistrer les notes</button>
+                </div>
+            </section>
+
+            <!-- Bilan -->
+            <section id="tab-bilan" hidden>
+                <div class="card">
+                    <h2>Bilan</h2>
+                    <div class="grid">
+                        <select id="bilanGroup"></select>
+                        <label class="fld">Seuil de réussite (moyenne)
+                            <input type="number" id="bilanSeuil" value="10" min="0" max="20" step="0.25">
+                        </label>
+                        <label class="fld">Max d'absences non justifiées
+                            <input type="number" id="bilanMax" value="3" min="0" step="1">
+                        </label>
+                    </div>
+                    <p class="hint" id="bilanInfo"></p>
+                    <div class="scroll">
+                        <table id="bilanTable"></table>
+                    </div>
+                    <button id="bilanExport" class="primary">Télécharger le fichier Excel (.xlsx)</button>
+                </div>
+            </section>
+
+            <!-- Profil -->
+            <section id="tab-profile" hidden>
+                <div class="card narrow">
+                    <h2>Mon profil</h2>
+                    <form id="profileForm">
+                        <input name="nom" placeholder="Nom" required>
+                        <input name="prenom" placeholder="Prénom" required>
+                        <input name="grade" placeholder="Grade">
+                        <input name="email" type="email" placeholder="Email" required>
+                        <input name="password" type="password" placeholder="Nouveau mot de passe (optionnel)">
+                        <button class="primary">Mettre à jour</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+    <script src="pwa.js"></script>
+</body>
+
+</html>
