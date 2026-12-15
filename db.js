@@ -75,4 +75,7 @@ CREATE TABLE IF NOT EXISTS notes (
   PRIMARY KEY (module_id, student_id, type)
 );
 `);
+// Photo de la fiche de présence remplie (ajoutée pour la lecture automatique)
+try { db.exec('ALTER TABLE seances ADD COLUMN photo TEXT'); } catch (e) { /* colonne déjà présente */ }
+
 module.exports = db;
