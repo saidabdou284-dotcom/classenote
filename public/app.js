@@ -279,6 +279,9 @@ async function openAppel(id) {
             d.students.map(s => `<tr><td><input type="checkbox" data-sid="${s.id}" ${s.status === 'P' ? 'checked' : ''}></td>
         <td>${esc(s.matricule)}</td><td>${esc(s.nom)}</td><td>${esc(s.prenom)}</td><td>${esc(s.groupe)}</td></tr>`).join('');
         updateAppelCount();
+        $('#photoFile').value = '';
+        $('#photoStatus').textContent = '';
+        showPhotoLink(d.seance);
         $('#appelCard').hidden = false;
         $('#appelCard').scrollIntoView();
         loadAbsents();
@@ -292,11 +295,72 @@ function updateAppelCount() {
 }
 $('#appelTable').onchange = updateAppelCount;
 
+// ---------- Photo de la fiche : lecture automatique (OCR) ----------
+// Met en minuscules, enlève les accents et la ponctuation pour comparer les textes
+const norm = t => ' ' + String(t || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
+
+function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve();
+    return new Promise((ok, ko) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+        sc.onload = ok;
+        sc.onerror = () => ko(new Error('Lecture impossible : connexion internet nécessaire'));
+        document.head.appendChild(sc);
+    });
+}
+
+function showPhotoLink(se) {
+    $('#photoLink').hidden = !se.photo;
+    $('#photoLink').href = `/api/seances/${se.id}/photo`;
+}
+
+$('#photoRead').onclick = async () => {
+    const f = $('#photoFile').files[0];
+    if (!f) return flash("Choisis d'abord la photo de la fiche", false);
+    const st = $('#photoStatus');
+    try {
+        st.textContent = 'Lecture en cours… (environ 30 secondes)';
+        await loadTesseract();
+        const { data } = await Tesseract.recognize(f, 'fra');
+        const text = norm(data.text);
+        const digits = (data.text.match(/\d[\d ]{6,}\d/g) || []).map(x => x.replace(/ /g, ''));
+        let found = 0, total = 0;
+        document.querySelectorAll('#appelTable tr').forEach(tr => {
+            const cb = tr.querySelector('input[data-sid]');
+            if (!cb) return;
+            total++;
+            const [mat, nom, prenom] = [1, 2, 3].map(i => tr.children[i].textContent.trim());
+            // 1) le matricule est lu (au moins ses 8 derniers chiffres)
+            const byMat = mat.length >= 6 && digits.some(d => d.includes(mat.slice(-8)));
+            // 2) ou bien le nom et le premier mot du prénom sont lus
+            const first = norm(prenom).trim().split(' ')[0];
+            const byName = norm(nom).trim() !== '' && text.includes(norm(nom)) && first && text.includes(' ' + first + ' ');
+            cb.checked = !!(byMat || byName);
+            if (cb.checked) found++;
+        });
+        updateAppelCount();
+        st.textContent = `${found} présent(s) détecté(s) sur ${total}. Vérifie et corrige si besoin, puis clique sur « Enregistrer l'appel ».`;
+    } catch (err) {
+        st.textContent = '';
+        flash(err.message, false);
+    }
+};
+
 $('#appelSave').onclick = async () => {
     const presences = [...document.querySelectorAll('#appelTable input[data-sid]')]
         .map(c => ({ student_id: Number(c.dataset.sid), status: c.checked ? 'P' : 'A' }));
     try {
         await api(`/api/seances/${currentSeance}/appel`, { method: 'PUT', body: { presences } });
+        const ph = $('#photoFile').files[0];
+        if (ph) {
+            const fd = new FormData();
+            fd.append('file', ph);
+            await api(`/api/seances/${currentSeance}/photo`, { method: 'POST', body: fd });
+            $('#photoFile').value = '';
+            showPhotoLink({ id: currentSeance, photo: true });
+        }
         flash('Appel enregistré');
         loadAbsents();
     } catch (err) { flash(err.message, false); }
