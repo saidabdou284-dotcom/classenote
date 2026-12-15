@@ -143,6 +143,15 @@
                 </div>
                 <div class="card" id="appelCard" hidden>
                     <h2 id="appelTitle">Appel</h2>
+                    <div class="card">
+                        <h3>Photo de la fiche remplie</h3>
+                        <p class="hint">Prends en photo la fiche signée : l'application lit les matricules et les noms
+                            et coche les présents. Corrige si besoin avant d'enregistrer.</p>
+                        <input type="file" id="photoFile" accept="image/*">
+                        <button type="button" id="photoRead" class="primary">Lire la photo</button>
+                        <p id="photoStatus" class="hint"></p>
+                        <a id="photoLink" class="btn" target="_blank" hidden>Voir la photo enregistrée</a>
+                    </div>
                     <p class="hint">Décoche les absents, puis enregistre.</p>
                     <div class="scroll">
                         <table id="appelTable"></table>
