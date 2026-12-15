@@ -316,32 +316,94 @@ function showPhotoLink(se) {
     $('#photoLink').href = `/api/seances/${se.id}/photo`;
 }
 
+// Agrandit l'image, la met en niveaux de gris et renforce le contraste (aide à lire l'écriture manuscrite)
+async function prepImage(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(2.5, 2200 / bmp.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    const x = c.getContext('2d');
+    x.drawImage(bmp, 0, 0, c.width, c.height);
+    const im = x.getImageData(0, 0, c.width, c.height), p = im.data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < p.length; i += 4) {
+        const g = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11;
+        p[i] = g; if (g < lo) lo = g; if (g > hi) hi = g;
+    }
+    const r = Math.max(1, hi - lo);
+    for (let i = 0; i < p.length; i += 4) {
+        const g = Math.max(0, Math.min(255, (p[i] - lo) * 255 / r));
+        p[i] = p[i + 1] = p[i + 2] = g;
+    }
+    x.putImageData(im, 0, 0);
+    return c;
+}
+
+// Distance de Levenshtein = nombre d'erreurs entre deux textes
+function lev(a, b) {
+    const m = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) {
+        let prev = m[0]; m[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+            const t = m[j];
+            m[j] = Math.min(m[j] + 1, m[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+            prev = t;
+        }
+    }
+    return m[b.length];
+}
+// Distance entre une suite de chiffres lue et un matricule (même si la suite lue est plus longue)
+function distRun(d, mat) {
+    if (d.length < mat.length - 2) return 99;
+    if (d.length <= mat.length) return lev(d, mat);
+    let best = 99;
+    for (let i = 0; i + mat.length <= d.length; i++) best = Math.min(best, lev(d.slice(i, i + mat.length), mat));
+    return best;
+}
+
 $('#photoRead').onclick = async () => {
     const f = $('#photoFile').files[0];
     if (!f) return flash("Choisis d'abord la photo de la fiche", false);
     const st = $('#photoStatus');
     try {
-        st.textContent = 'Lecture en cours… (environ 30 secondes)';
+        st.textContent = 'Lecture en cours… (environ 1 minute)';
         await loadTesseract();
-        const { data } = await Tesseract.recognize(f, 'fra');
-        const text = norm(data.text);
-        const digits = (data.text.match(/\d[\d ]{6,}\d/g) || []).map(x => x.replace(/ /g, ''));
-        let found = 0, total = 0;
-        document.querySelectorAll('#appelTable tr').forEach(tr => {
+        const img = await prepImage(f);
+        const worker = await Tesseract.createWorker('fra');
+        // Passe 1 : texte normal (pour les noms) ; passe 2 : chiffres seulement (pour les matricules)
+        const t1 = (await worker.recognize(img)).data.text;
+        await worker.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: '6' });
+        const t2 = (await worker.recognize(img)).data.text;
+        await worker.terminate();
+
+        const text = norm(t1);
+        const runs = [...(t1 + '\n' + t2).matchAll(/\d[\d ]{5,}\d/g)].map(m => m[0].replace(/ /g, ''));
+        const rows = [...document.querySelectorAll('#appelTable tr')].map(tr => {
             const cb = tr.querySelector('input[data-sid]');
-            if (!cb) return;
-            total++;
+            if (!cb) return null;
             const [mat, nom, prenom] = [1, 2, 3].map(i => tr.children[i].textContent.trim());
-            // 1) le matricule est lu (au moins ses 8 derniers chiffres)
-            const byMat = mat.length >= 6 && digits.some(d => d.includes(mat.slice(-8)));
-            // 2) ou bien le nom et le premier mot du prénom sont lus
-            const first = norm(prenom).trim().split(' ')[0];
-            const byName = norm(nom).trim() !== '' && text.includes(norm(nom)) && first && text.includes(' ' + first + ' ');
-            cb.checked = !!(byMat || byName);
-            if (cb.checked) found++;
-        });
+            return { cb, mat, nom, prenom, ok: false };
+        }).filter(Boolean);
+
+        // 1) chaque suite de chiffres lue est rattachée au matricule le plus proche (2 erreurs max)
+        for (const d of runs) {
+            let best = null, bd = 99, tie = false;
+            for (const r of rows) {
+                const x = distRun(d, r.mat);
+                if (x < bd) { bd = x; best = r; tie = false; } else if (x === bd) tie = true;
+            }
+            if (best && bd <= 2 && !tie) best.ok = true;
+        }
+        // 2) ou bien le nom et le premier mot du prénom sont lus
+        for (const r of rows) {
+            const first = norm(r.prenom).trim().split(' ')[0];
+            if (norm(r.nom).trim() && text.includes(norm(r.nom)) && first && text.includes(' ' + first + ' ')) r.ok = true;
+        }
+        rows.forEach(r => { r.cb.checked = r.ok; });
         updateAppelCount();
-        st.textContent = `${found} présent(s) détecté(s) sur ${total}. Vérifie et corrige si besoin, puis clique sur « Enregistrer l'appel ».`;
+        const found = rows.filter(r => r.ok).length;
+        st.textContent = `${found} présent(s) détecté(s) sur ${rows.length}. Vérifie et corrige si besoin, puis clique sur « Enregistrer l'appel ».`;
     } catch (err) {
         st.textContent = '';
         flash(err.message, false);
