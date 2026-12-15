@@ -345,6 +345,24 @@ app.post('/api/seances/:id/justificatifs', auth, uploadJ.single('file'), (req, r
     res.json({ ok: true });
 });
 
+// ---------- Photo de la fiche remplie ----------
+app.post('/api/seances/:id/photo', auth, uploadJ.single('file'), (req, res) => {
+    const fail = (code, msg) => { rmFile(req.file?.filename); return res.status(code).json({ error: msg }); };
+    const se = ownSeance(req, req.params.id);
+    if (!se) return fail(404, 'Séance introuvable');
+    if (!req.file || !/\.(jpe?g|png)$/i.test(req.file.filename)) return fail(400, 'Photo JPG ou PNG obligatoire');
+    db.prepare('UPDATE seances SET photo=? WHERE id=?').run(req.file.filename, se.id);
+    rmFile(se.photo);
+    res.json({ ok: true });
+});
+
+app.get('/api/seances/:id/photo', auth, (req, res) => {
+    const se = ownSeance(req, req.params.id);
+    if (!se || !se.photo) return res.status(404).json({ error: 'Aucune photo' });
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.sendFile(path.join(UPLOAD_DIR, se.photo));
+});
+
 const ownJustif = (req, id) =>
     db.prepare(`SELECT j.* FROM justificatifs j JOIN seances se ON se.id=j.seance_id
               JOIN modules m ON m.id=se.module_id WHERE j.id=? AND m.teacher_id=?`)
